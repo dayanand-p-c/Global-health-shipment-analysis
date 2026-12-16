@@ -1,42 +1,44 @@
-name: Daily Auto-Commit
+name: Validate audit sources
 
 on:
-  schedule:
-    # Runs every day at 09:00 UTC. Adjust to your preferred time.
-    - cron: "42 14 * * *"
-  workflow_dispatch: {}   # lets you trigger it manually from the Actions tab
+  push:
+    paths:
+      - 'Python/**'
+      - 'MySQL/**'
+      - 'Documentation/**'
+      - 'assets/**'
+      - 'README.md'
+      - 'requirements.txt'
+      - '.github/workflows/main.yml'
+  pull_request:
+  workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
 jobs:
-  auto-commit:
+  validate:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repo
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
-          fetch-depth: 0
-
-      # --- Optional: put your real daily task here (fetch data, regenerate a file, etc.) ---
-      # This step can be replaced or removed — it's independent of the guarantee below.
-      - name: Run daily task
+          python-version: '3.12'
+      - name: Check Python syntax and SVG well-formedness
         run: |
-          echo "Add your real daily task here" > /dev/null
-
-      # --- Guarantees a change exists every run, so the commit/push below never gets skipped ---
-      - name: Ensure there is always something to commit
-        run: |
-          echo "Last run: $(date -u)" > last-run.txt
-
-      - name: Commit and push if there are changes
-        run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "github-actions[bot]@users.noreply.github.com"
-          git add -A
-          if git diff --cached --quiet; then
-            echo "No changes to commit."
-          else
-            git commit -m "Automated daily update: $(date -u '+%Y-%m-%d')"
-            git push
-          fi
+          python -m py_compile Python/02_Clean_Shipments.py
+          python - <<'PY'
+          from pathlib import Path
+          from xml.etree import ElementTree
+          import re
+          for p in Path("assets").glob("*.svg"):
+              ElementTree.parse(p)
+          for p in [Path("README.md"), *Path("Documentation").glob("*.md")]:
+              for target in re.findall(r'\]\(([^)]+)\)', p.read_text(encoding="utf-8")):
+                  if target.startswith(("https://", "http://", "#")):
+                      continue
+                  path = (p.parent / target.split("#", 1)[0]).resolve()
+                  if not path.exists():
+                      raise SystemExit(f"{p}: broken local link {target}")
+          print("Source syntax, SVG and local links checked.")
+          PY
