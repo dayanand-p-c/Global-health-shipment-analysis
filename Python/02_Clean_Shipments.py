@@ -1,15 +1,17 @@
-from urllib.parse import quote_plus
+import os
+from sqlalchemy.engine import URL
 import pandas as pd
 import mysql.connector
 from sqlalchemy import create_engine
 
 # --- Connect to MySQL and load the raw, untouched table ---
-conn = mysql.connector.connect(
-    host="localhost",
-    user="root",
-    password="Daya@sql26",
-    database="scms_data"
-)
+config = {
+    "host": os.getenv("MYSQL_HOST", "localhost"),
+    "user": os.getenv("MYSQL_USER", "root"),
+    "password": os.environ["MYSQL_PASSWORD"],
+    "database": os.getenv("MYSQL_DATABASE", "scms_data"),
+}
+conn = mysql.connector.connect(**config)
 
 df = pd.read_sql("SELECT * FROM raw_shipments", conn)
 print(df.shape)
@@ -74,7 +76,6 @@ df.to_csv('shipments_clean.csv', index=False)
 print("Exported shipments_clean.csv")
 
 # --- Load clean table back into MySQL, safely encoding the password ---
-password = quote_plus("Daya@sql26")
-engine = create_engine(f"mysql+mysqlconnector://root:{password}@localhost/scms_data")
+engine = create_engine(URL.create("mysql+mysqlconnector", username=config["user"], password=config["password"], host=config["host"], database=config["database"]))
 df.to_sql('clean_shipments', engine, if_exists='replace', index=False)
 print("Loaded clean_shipments table into MySQL")

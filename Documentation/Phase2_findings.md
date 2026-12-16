@@ -15,7 +15,7 @@ Every category count after cleaning was cross-checked against Phase 1's manual S
 
 ## A note on password handling
 
-The MySQL connection string uses `urllib.parse.quote_plus` to safely encode the database password before building the connection URI. This matters because SQLAlchemy connection strings are parsed as URLs, special characters in a raw password (`@`, `#`, `/`, etc.) can otherwise be misread as part of the URL structure itself rather than the password, silently breaking the connection or, worse, connecting to the wrong place. `quote_plus` escapes those characters safely.
+The script reads the password from the `MYSQL_PASSWORD` environment variable. SQLAlchemy `URL.create` accepts the raw password without manual URL encoding. No credentials are stored in the script.
 
 ## Output
 
